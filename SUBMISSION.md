@@ -33,9 +33,8 @@ What ships in this MVP:
 
 ## Links
 
-- Repo: PLACEHOLDER (to be added by Ibrahim)
-- Demo: PLACEHOLDER (to be added by Ibrahim)
-- Video: PLACEHOLDER (to be added by Ibrahim)
+- Repo: https://github.com/SIRIBRAHEEM/packdrop-blitz
+- Demo: https://packdrop-blitz.vercel.app
 - Program ID (devnet): 8AEq7rnPc1mjw5k2WoY4UqBy74cTmVrQYBryCFexfkTi
 - Deploy transaction: 3aDNC896ZCYDN5zux6p4iPrcc6XnLnNZHF12vHf3tHhsnQmYQ3SPaGBsmSuv32pkkx2h8U5d3PigcckG8qwx37UR (slot 526719868); upgrade: 4jbKHXjUh2Uws5fMA3v25MU4rhk8neg1wtTokV9MnSjjsdSvJM9xZdJskB7NQJbys24g7waNHvKbmUe3oNC2hrWV
 - VRF request transaction: 3xUBajiugsHBfinQdSCTAaZ4aNcz4ynGmSVqbiCsjFqvovKNWntLNyRddUEBDz2GZEN3V1YuAE1i2ua7AzvKeY4z (slot 526724196)
