@@ -1,0 +1,15 @@
+[package]
+name = "packdrop"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+solana-program = "3.0.0"
+ephemeral-vrf-sdk = "0.18"
+solana-system-interface = { version = "3", features = ["bincode"] }
+
+[features]
+no-entrypoint = []

@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+body {
+  background: #0a0a12;
+}
+
+.wallet-adapter-button {
+  background: #ffb62e !important;
+  color: #14100a !important;
+  font-family: "Space Grotesk", system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  border-radius: 12px !important;
+}
+
+.wallet-adapter-button:hover {
+  background: #ffc65c !important;
+}
