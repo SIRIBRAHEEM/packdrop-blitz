@@ -28,22 +28,31 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [lastDrop, setLastDrop] = useState(null);
   const [tab, setTab] = useState("open");
+  const [loaded, setLoaded] = useState(false);
   const pollRef = useRef(null);
 
   const refresh = useCallback(async () => {
-    if (!wallet.publicKey) return;
-    try {
-      const [p, d] = await Promise.all([
-        fetchPlayer(connection, wallet.publicKey),
-        fetchRecentDrops(connection, wallet.publicKey),
-      ]);
+    if (!wallet.publicKey) return null;
+    // Load player and drops independently: one failing RPC call must not
+    // blank or block the other, and neither may crash the page.
+    const [pResult, dResult] = await Promise.allSettled([
+      fetchPlayer(connection, wallet.publicKey),
+      fetchRecentDrops(connection, wallet.publicKey),
+    ]);
+    let p = null;
+    if (pResult.status === "fulfilled") {
+      p = pResult.value;
       setPlayer(p);
-      setDrops(d);
-      return p;
-    } catch (e) {
-      setMessage(`Could not load your player account: ${e.message}`);
-      return null;
+    } else {
+      setMessage(
+        `Could not load your player account: ${pResult.reason?.message ?? "unknown error"}`
+      );
     }
+    if (dResult.status === "fulfilled") {
+      setDrops(dResult.value);
+    }
+    setLoaded(true);
+    return p;
   }, [connection, wallet.publicKey]);
 
   useEffect(() => {
@@ -71,7 +80,12 @@ export default function App() {
       let tries = 0;
       pollRef.current = setInterval(async () => {
         tries += 1;
-        const p = await fetchPlayer(connection, wallet.publicKey);
+        let p = null;
+        try {
+          p = await fetchPlayer(connection, wallet.publicKey);
+        } catch {
+          p = null; // transient RPC error; keep polling
+        }
         if (p && p.totalOpened > beforeTotal) {
           clearInterval(pollRef.current);
           setPlayer(p);
@@ -82,7 +96,9 @@ export default function App() {
           });
           setStatus("idle");
           setMessage("");
-          fetchRecentDrops(connection, wallet.publicKey).then(setDrops);
+          fetchRecentDrops(connection, wallet.publicKey)
+            .then(setDrops)
+            .catch(() => {});
         } else if (tries > 45) {
           clearInterval(pollRef.current);
           setStatus("idle");
@@ -102,6 +118,17 @@ export default function App() {
     if (!player) return [];
     return RARITIES.map((r) => ({ ...r, count: player.counts[r.id] || 0 }));
   }, [player]);
+
+  // Derive the player PDA defensively: a derivation error must never
+  // throw during render (that is what blanked the page on connect).
+  const playerAddress = useMemo(() => {
+    if (!wallet.publicKey) return null;
+    try {
+      return playerPda(wallet.publicKey);
+    } catch {
+      return null;
+    }
+  }, [wallet.publicKey]);
 
   return (
     <div className="min-h-screen bg-[#0a0a12] text-[#eceaf4] font-body">
@@ -149,6 +176,12 @@ export default function App() {
               {wallet.connected && player && (
                 <p className="text-sm text-[#8b8ba3]">
                   {player.totalOpened} pack{player.totalOpened === 1 ? "" : "s"} opened
+                </p>
+              )}
+              {wallet.connected && loaded && !player && (
+                <p className="text-sm text-[#8b8ba3]">
+                  Wallet connected. No player account yet: your first pack
+                  opening creates it automatically.
                 </p>
               )}
             </div>
@@ -312,9 +345,9 @@ export default function App() {
             your seed phrase; this site never asks for it and stores nothing
             offchain.
           </p>
-          {wallet.publicKey && (
+          {playerAddress && (
             <p className="mt-2 font-mono">
-              your player account {shortKey(playerPda(wallet.publicKey))}
+              your player account {shortKey(playerAddress)}
             </p>
           )}
         </footer>

@@ -1,4 +1,5 @@
 import {
+  ComputeBudgetProgram,
   PublicKey,
   SystemProgram,
   SYSVAR_SLOT_HASHES_PUBKEY,
@@ -14,16 +15,22 @@ import {
 } from "./config.js";
 import { parsePlayerAccount } from "./rarity.js";
 
+// NOTE: never use the Node `Buffer` global in browser code. Vite does not
+// polyfill it, so `Buffer.from(...)` throws "Buffer is not defined" in the
+// browser and crashes the render. TextEncoder / Uint8Array work everywhere
+// and are accepted by web3.js for seeds and instruction data.
+const encoder = new TextEncoder();
+
 export function playerPda(wallet) {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from(PLAYER_SEED), wallet.toBuffer()],
+    [encoder.encode(PLAYER_SEED), wallet.toBuffer()],
     PROGRAM_ID
   )[0];
 }
 
 export function programIdentityPda() {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from(IDENTITY_SEED)],
+    [encoder.encode(IDENTITY_SEED)],
     PROGRAM_ID
   )[0];
 }
@@ -36,7 +43,7 @@ export function initializeInstruction(wallet) {
       { pubkey: playerPda(wallet), isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
-    data: Buffer.from([0]),
+    data: new Uint8Array([0]),
   });
 }
 
@@ -52,18 +59,31 @@ export function openPackInstruction(wallet, clientSeed) {
       { pubkey: SYSVAR_SLOT_HASHES_PUBKEY, isSigner: false, isWritable: false },
       { pubkey: VRF_PROGRAM_ID, isSigner: false, isWritable: false },
     ],
-    data: Buffer.from([1, clientSeed & 0xff]),
+    data: new Uint8Array([1, clientSeed & 0xff]),
   });
 }
 
+// Returns the parsed player account, or null when the account does not exist
+// yet (new wallet). RPC/network errors still throw so callers can tell
+// "no account yet" apart from "could not check".
 export async function fetchPlayer(connection, wallet) {
   const info = await connection.getAccountInfo(playerPda(wallet));
   if (!info) return null;
-  return parsePlayerAccount(info.data);
+  try {
+    return parsePlayerAccount(info.data);
+  } catch {
+    return null;
+  }
 }
 
 export async function sendAndConfirm(connection, wallet, instructions) {
-  const tx = new Transaction().add(...instructions);
+  // Devnet is congested: bare transactions expire before landing. Set an
+  // explicit compute budget and priority fee so the pack request lands.
+  const budget = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 100_000 }),
+  ];
+  const tx = new Transaction().add(...budget, ...instructions);
   const { blockhash, lastValidBlockHeight } =
     await connection.getLatestBlockhash("confirmed");
   tx.recentBlockhash = blockhash;
